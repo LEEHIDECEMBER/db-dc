@@ -1,0 +1,29 @@
+# 분기 공시가 나오는 시점(2·5·8·11월 말)마다 "데이터 갱신" 이슈를 자동으로 연다.
+# 통합연금포털에 오픈API가 생기면 이 단계를 자동 수집으로 바꾸면 된다.
+name: quarterly-data-reminder
+
+on:
+  schedule:
+    - cron: '0 0 28 2,5,8,11 *'   # 매년 2·5·8·11월 28일 09:00 KST
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 갱신 이슈 열기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --title "공시 데이터 갱신 ($(date -u +%Y-%m))" \
+            --label data \
+            --body "$(cat docs/UPDATE.md)" || \
+          gh issue create --title "공시 데이터 갱신 ($(date -u +%Y-%m))" --body "$(cat docs/UPDATE.md)"
+      - name: 현재 data.json 신선도 검사
+        run: node scripts/validate.mjs

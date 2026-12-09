@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.leehidecember.dbdc",
+  "appName": "DB·DC 비교",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0b1f4b"
+  },
+  "ios": {
+    "backgroundColor": "#0b1f4b",
+    "contentInset": "never"
+  }
+}

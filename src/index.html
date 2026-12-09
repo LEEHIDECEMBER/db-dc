@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1f4b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DB·DC 비교">
+<title>퇴직연금 DB·DC 비교</title>
+<meta name="claude:search" content="퇴직연금 DB형과 DC형을 비교하는 계산기 앱. 연봉, 근속연수, 정률·정액(월급 인상액)·퇴직 시 예상 연봉으로 임금 상승을 넣고, 손익분기 수익률과 변동성을 반영한 DC가 이길 확률, 전환 시점, 히트맵을 본다. DC 위험자산 70% 한도 안에서 TDF·ETF·예금으로 포트폴리오를 짜고, 과거 수익률 기반 예측과 증권사별 비용·디폴트옵션 수익률을 회사 계약사 기준으로 비교한다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
+<style>
+/* VOICE work: a money tool read like a newspaper graphics desk
+   IDEA a pension statement sheet: two ledgers racing to retirement day
+   PICTURE the DB entitlement mass vs the DC balance line, breakeven yield drawn large in magenta
+   COLOUR oxford blue band, white panels, magenta result, slate for DB
+   TYPE Red Hat Display numbers + Pretendard Korean text
+   LAYOUT laptop: inputs left 340px, result+chart right; phone: title, result, chart, inputs */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#070f26);--panel:light-dark(#fff,#0f1a3a);--ink:light-dark(#0b1f4b,#e8ecf7);--mute:light-dark(#56658a,#9aa6c6);--line:light-dark(#dfe4f0,#22305a);--band:#0b1f4b;--mag:#e0115f;--db:light-dark(#5b7bb8,#7f9ddb);--dbf:light-dark(#dbe4f5,#1d2d57);--dc:#e0115f;--good:light-dark(#0a7d55,#3fd39b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable","Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Red Hat Display","Pretendard Variable",sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-inline:max(4vw,16px)}
+h2{font-size:clamp(22px,2.6vw,28px);line-height:1.2;margin:0 0 6px;letter-spacing:-.02em;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;font-size:15px}
+.note{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#fff;padding-top:max(clamp(24px,3.5vw,48px),env(safe-area-inset-top))}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px}
+.top h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;letter-spacing:-.025em;margin:0;font-weight:800;text-wrap:balance}
+.top p{margin:8px 0 0;color:#c9d3ee;max-width:46ch}
+.tabs{display:flex;gap:6px;background:rgba(255,255,255,.08);padding:5px;border-radius:12px}
+.tabs a{color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center}
+.tabs a[aria-current]{background:#fff;color:var(--band)}
+.tabs a svg{width:20px;height:20px;flex:none}
+[data-v][hidden]{display:none!important}
+details.adv{border:1px solid var(--line);border-radius:10px;padding:0 14px;margin-bottom:12px}
+details.adv summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer;list-style:none}
+details.adv summary::-webkit-details-marker{display:none}
+details.adv summary::after{content:"+";font-size:22px;color:var(--mute)}
+details.adv[open] summary::after{content:"−"}
+details.adv summary span{font-weight:400;font-size:13px;color:var(--mute);margin-left:auto;margin-right:10px}
+@media(max-width:700px){
+ .top{padding-block:max(16px,env(safe-area-inset-top)) 14px}
+ .top h1{font-size:24px}
+ .top h1 br{display:none}
+ .top p{display:none}
+ .tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;border-radius:0;background:var(--panel);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+ .tabs a{color:var(--mute);flex-direction:column;justify-content:center;gap:2px;font-size:12px;padding:4px;min-height:52px}
+ .tabs a[aria-current]{background:none;color:var(--mag)}
+ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+}
+@media(min-width:701px){.tabs a svg{display:none}}
+</style>
+<header class="top band">
+  <div class="wrap">
+    <div>
+      <h1>DB로 남을까, <br>DC로 갈아탈까</h1>
+      <p>내 임금상승률로 DB를 이기려면 DC에서 연 몇 %를 벌어야 하는지 계산하고, DC를 굴릴 증권사를 고릅니다.</p>
+    </div>
+    <nav class="tabs" aria-label="화면"><a href="#calc" data-t="calc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 12h1M14 12h1M9 16h1M14 16h1"/></svg>계산</a><a href="#analysis" data-t="analysis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>분석</a><a href="#invest" data-t="invest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 6"/></svg>투자 구성</a><a href="#brokers" data-t="brokers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10M19 21V10M9 21v-6h6v6M2 10l10-6 10 6"/></svg>증권사</a></nav>
+  </div>
+</header>
+
+<style>
+.calc{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.f{margin-bottom:16px}
+.f label,.f .lb{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:15px;margin-bottom:6px}
+.f label output{color:var(--mag);font-family:"Red Hat Display",sans-serif;white-space:nowrap}
+.f input[type=number]{width:100%;font:16px "Red Hat Display",sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+input[type=range]{width:100%;accent-color:var(--mag);height:32px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.pre button,.chip{font-weight:500;font-size:14px;font-family:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer;min-height:36px}
+.pre button[aria-pressed=true],.chip[aria-pressed=true]{background:var(--band);color:#fff;border-color:var(--band)}
+:root[data-theme=dark] .pre button[aria-pressed=true],:root[data-theme=dark] .chip[aria-pressed=true]{background:#e8ecf7;color:#0b1f4b}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pre button[aria-pressed=true],:root:not([data-theme=light]) .chip[aria-pressed=true]{background:#e8ecf7;color:#0b1f4b}}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;padding:3px;background:var(--bg)}
+.seg button{font-weight:600;font-size:14px;font-family:inherit;border:0;background:none;color:var(--mute);border-radius:7px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(11,31,75,.18)}
+.gmrow{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:12px;align-items:center}
+.gmrow input[type=number]{font:16px "Red Hat Display",sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px;width:100%;text-align:right}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tog{display:flex;align-items:center;gap:10px;font-weight:600;min-height:44px;cursor:pointer}
+.tog input{width:20px;height:20px;accent-color:var(--mag)}
+fieldset{border:0;padding:0;margin:0}
+.peak[disabled]{opacity:.45}
+.res{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:end;margin-bottom:14px}
+.be .k{font-size:15px;color:var(--mute);font-weight:600}
+.be .v{font-size:clamp(52px,7vw,80px);line-height:1;color:var(--mag);font-weight:800;letter-spacing:-.03em}
+.be .v small{font-size:.4em;margin-left:4px}
+.be .why{margin-top:8px;font-size:15px}
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kpi div{border-top:3px solid var(--db);padding-top:6px}
+.kpi div.dc{border-color:var(--dc)}
+.kpi b{display:block;font-size:clamp(22px,2.6vw,28px);font-family:"Red Hat Display",sans-serif;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute)}
+.verdict{grid-column:1/-1;padding:12px 14px;border-radius:10px;background:var(--dbf);font-weight:600}
+.verdict.win{background:color-mix(in srgb,var(--mag) 14%,var(--panel))}
+.prob{display:grid;grid-template-columns:minmax(0,19em) minmax(0,1fr);gap:16px;align-items:center;padding:12px 0 14px;border-top:1px solid var(--line);margin-bottom:6px}
+.prob .pk span{display:block;font-size:14px;color:var(--mute);font-weight:600}
+.prob .pk b{font-size:clamp(36px,4.5vw,48px);line-height:1;color:var(--mag);font-weight:800}
+.pbar{height:14px;border-radius:7px;background:var(--dbf);overflow:hidden;display:flex}
+.pbar i{background:var(--mag);display:block}
+@media(max-width:600px){.prob{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;min-height:320px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px "Red Hat Display","Pretendard Variable",sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.leg{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:6px}
+.leg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.mini{display:none}
+@media(max-width:860px){.calc{grid-template-columns:minmax(0,1fr)}.res{grid-template-columns:minmax(0,1fr)}.mini{display:flex;position:sticky;top:0;z-index:15;justify-content:space-between;gap:10px;align-items:center;margin:-8px 0 12px;padding:10px 14px;border-radius:12px;background:var(--band);color:#fff;box-shadow:0 4px 14px rgba(11,31,75,.25)}.mini b{font-family:"Red Hat Display",sans-serif;font-size:20px;color:#ff7aa8}.mini span{font-size:13px;color:#c9d3ee}.mini button{color:#fff;background:none;border:1px solid rgba(255,255,255,.35);border-radius:8px;font-family:inherit;font-size:13px;font-weight:600;white-space:nowrap;min-height:36px;padding:0 10px}}
+</style>
+<main id="calc" class="band" data-v="calc">
+ <div class="wrap calc">
+  <div class="mini" aria-live="polite"><div><span>손익분기</span> <b id="mBe">–</b></div><div><span>DC 이길 확률</span> <b id="mPb">–</b></div><button type="button" id="mGo">결과 보기 ↓</button></div>
+  <section class="panel inputs" aria-label="입력">
+    <div class="f"><label for="sal">퇴직금 기준 연봉 <span class="note">만원</span></label><input type="number" id="sal" value="6000" min="1000" step="100">
+      <p class="note" style="margin:6px 0 0">기본급, 고정수당, 정기상여만 더해 넣으세요. 경영성과급(PS·OPI처럼 회사 실적에 따라 주는 것)은 대부분 퇴직금 계산에서 빠지니 넣지 마세요.</p></div>
+    <div class="two">
+      <div class="f"><label for="cur">지금까지 근속</label><input type="number" id="cur" value="5" min="0" max="40"></div>
+      <div class="f"><label for="rem">퇴직까지 남은 해</label><input type="number" id="rem" value="30" min="1" max="40"></div>
+    </div>
+    <div class="f"><div class="lb">임금 인상 방식</div>
+      <div class="seg" id="modeSeg"><button data-m="pct">정률 (%)</button><button data-m="amt">정액 (월급+)</button><button data-m="end">퇴직 시 연봉</button></div><input type="hidden" id="mode" value="pct"></div>
+    <div class="f" id="gBox"><label for="g">연 임금상승률 <output id="go"></output></label><input type="range" id="g" min="0" max="10" step="0.5" value="4">
+      <div class="pre" id="gpre"><button data-v="2">정체 2%</button><button data-v="3.5">평균 3.5%</button><button data-v="5">호봉·승진 5%</button><button data-v="7">고성장 7%</button></div></div>
+    <div class="f" id="gaBox" hidden><label for="gmn">월급 인상액 <span class="note">만원</span></label>
+      <div class="gmrow"><input type="range" id="gm" min="0" max="50" step="1" value="15" aria-label="월급 인상액"><input type="number" id="gmn" min="0" max="200" step="1" value="15" inputmode="numeric"></div>
+      <div class="pre" id="gapre"><button data-v="5">월 5만</button><button data-v="10">월 10만</button><button data-v="15">월 15만</button><button data-v="20">월 20만</button><button data-v="30">월 30만</button></div>
+      <div class="f" style="margin:12px 0 0"><label for="bon">월급에 연동된 상여금 <span class="note">월급의 몇 %를 1년에 받는지, 없으면 0</span></label><input type="number" id="bon" value="0" min="0" max="1500" step="50" inputmode="numeric"></div>
+      <p class="note" style="margin:6px 0 0" id="gaEq"></p></div>
+    <div class="f" id="geBox" hidden><label for="gend">퇴직할 때 예상 연봉 <span class="note">만원, 지금 돈 기준 아님</span></label><input type="number" id="gend" value="12000" min="0" step="100" inputmode="numeric">
+      <p class="note" style="margin:6px 0 0" id="geEq"></p></div>
+    <div class="f"><label for="r">DC 기대수익률(연) <output id="ro"></output></label><input type="range" id="r" min="0" max="20" step="0.5" value="6">
+      <div class="pre" id="rpre"><button data-v="3">예금 3%</button><button data-v="5">TDF 5%</button><button data-v="7">주식 70% 7%</button></div></div>
+    <details class="adv" id="advD"><summary>세부 설정<span id="advSum"></span></summary>
+    <div class="f"><label for="fee">DC 수수료(연) <output id="feo"></output></label><input type="range" id="fee" min="0" max="1" step="0.05" value="0.3"></div>
+    <div class="f"><label for="vol">수익률 출렁임(연 변동성) <output id="volo"></output></label><input type="range" id="vol" min="0" max="25" step="1" value="12">
+      <div class="pre" id="vpre"><button data-v="0">예금 0%</button><button data-v="11">TDF 11%</button><button data-v="13">주식 70% 13%</button><button data-v="17">주식 100% 17%</button></div>
+      <p class="note" style="margin:6px 0 0">"투자 구성" 탭에서 만든 값을 그대로 가져올 수도 있어요.</p></div>
+    <label class="tog"><input type="checkbox" id="pk"> 임금피크제가 있어요</label>
+    <fieldset class="peak two" id="pkf" disabled>
+      <div class="f"><label for="pky">마지막 몇 년</label><input type="number" id="pky" value="4" min="1" max="10"></div>
+      <div class="f"><label for="pkc">임금 감액 %</label><input type="number" id="pkc" value="20" min="0" max="60"></div>
+    </fieldset>
+    </details>
+    <p class="note">기본값은 예시입니다. 입력값은 이 브라우저에만 저장돼요.</p>
+  </section>
+
+  <section aria-live="polite" id="res">
+    <div class="panel">
+      <div class="res">
+        <div class="be"><div class="k">지금 DC로 옮기면, DB를 따라잡는 손익분기 수익률</div>
+          <div class="v num" id="beV">–</div>
+          <div class="why" id="beWhy"></div></div>
+        <div class="kpi">
+          <div><span>DB 유지 시 퇴직금(세전)</span><b id="dbV">–</b></div>
+          <div class="dc"><span>지금 DC 전환 시(세전)</span><b id="dcV">–</b></div>
+          <div class="verdict" id="verd"></div>
+        </div>
+      </div>
+      <div class="prob"><div class="pk"><span>해마다 수익률이 출렁여도 DC가 이길 확률</span><b class="num" id="pbV">–</b></div>
+        <div><div class="pbar" id="pbBar"></div><p class="note" id="pbTxt" style="margin:6px 0 0"></p></div></div>
+      <div class="fig" id="lineFig"><svg id="lineS" role="img" aria-label="연도별 DB 퇴직금과 DC 잔고"></svg></div>
+      <div class="leg"><span><i style="background:var(--dbf);outline:2px solid var(--db)"></i>DB 퇴직금(그 시점 월급 × 근속연수)</span><span><i style="background:var(--dc)"></i>DC 계좌 잔고(중간값)</span><span><i style="background:color-mix(in srgb,var(--mag) 18%,var(--panel))"></i>DC 10~90% 범위</span></div>
+    </div>
+  </section>
+ </div>
+</main>
+
+<style>
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.bars{display:grid;gap:4px}
+.bar{display:grid;grid-template-columns:5.2em minmax(0,1fr) 6.4em;gap:8px;align-items:center;font-size:14px}
+.bar .t{height:18px;background:var(--dbf);border-radius:3px;position:relative}
+.bar .t i{position:absolute;inset:0 auto 0 0;background:var(--db);border-radius:3px}
+.bar.best .t i{background:var(--mag)}
+.bar.best{font-weight:700}
+.bar .val{text-align:right;white-space:nowrap}
+.heat{display:grid;gap:2px;font-size:13px}
+.heat .c{aspect-ratio:1.5;display:grid;place-items:center;border-radius:3px;font-family:"Red Hat Display",sans-serif;font-weight:600}
+.heat .c.me{outline:3px solid var(--ink);outline-offset:-3px}
+.heat .ax{display:grid;place-items:center;color:var(--mute);font-family:"Red Hat Display",sans-serif}
+@media(max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="analysis" class="band" data-v="analysis" aria-label="전환 시점과 민감도" hidden>
+ <div class="wrap duo">
+  <div class="panel">
+    <h2 id="swH">언제 DC로 옮기면 가장 많이 받을까</h2>
+    <p class="sub">DB→DC 전환은 되돌릴 수 없어요. 몇 년 뒤 옮길 때 퇴직 시점 금액입니다.</p>
+    <div class="bars" id="sw"></div>
+  </div>
+  <div class="panel">
+    <h2>상승률 × 수익률, 누가 이기나</h2>
+    <p class="sub">지금 전환 기준. 숫자는 DC가 DB보다 많은(+) 또는 적은(−) 비율, 테두리 칸이 현재 입력.</p>
+    <div class="heat" id="heat"></div>
+    <div class="leg"><span><i style="background:var(--mag)"></i>DC 유리</span><span><i style="background:var(--db)"></i>DB 유리</span></div>
+  </div>
+ </div>
+ <div class="wrap"><p class="note" style="margin-top:14px">계산 방식: DB = 퇴직 직전 연봉 ÷ 12 × 총 근속연수. DC = 매년 연봉의 1/12 적립, (수익률 − 수수료)로 복리 운용, 전환 시 기존 근속분은 그 시점 DB 금액으로 정산해 넣음. 실제 DB는 퇴직 전 3개월 평균임금 기준이고, 세금·중도 퇴사·회사 추가 적립은 반영하지 않았습니다. 경영성과급은 2026년 대법원 판결 흐름상 대부분 DB 평균임금과 DC 적립 기준(연간 임금총액)에서 모두 빠지므로 연봉에서 제외했습니다. 회사 규정에 지급 기준이 정해진 성과급은 임금으로 인정될 수 있으니 회사에 확인하세요.</p></div>
+</section>
+
+<style>
+.pf{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px}
+.pf h2{grid-column:1/-1;margin:0}
+.pf .intro{grid-column:1/-1;margin-top:-16px}
+.pa{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3.4em 7em;gap:4px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.pa b{font-size:15px;display:block}
+.pa .cls{font-size:12px;padding:1px 8px;border-radius:999px}
+.cls.rk{background:color-mix(in srgb,var(--mag) 14%,var(--panel));color:var(--mag)}
+.cls.sf{background:color-mix(in srgb,var(--good) 14%,var(--panel));color:var(--good)}
+.pa .w{text-align:right;font-weight:700;font-family:"Red Hat Display",sans-serif}
+.pa label{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--mute);white-space:nowrap}
+.pa label input{width:3.6em;font:15px "Red Hat Display",sans-serif;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);text-align:right}
+.sum{align-self:start;display:grid;gap:14px;padding:18px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.meter{position:relative;height:22px;border-radius:5px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.meter i{position:absolute;inset:0 auto 0 0;background:var(--mag)}
+.meter i.sf{background:var(--good)}
+.meter u{position:absolute;top:0;bottom:0;left:70%;width:2px;background:var(--ink)}
+.big2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.big2 b{display:block;font-size:clamp(26px,3vw,34px);font-family:"Red Hat Display",sans-serif;line-height:1.1}
+.big2 span{font-size:13px;color:var(--mute)}
+.msg{font-weight:600;padding:10px 12px;border-radius:8px;background:var(--dbf)}
+.msg.bad{background:color-mix(in srgb,var(--mag) 16%,var(--panel));color:var(--mag)}
+.cta{font-weight:700;font-size:16px;font-family:inherit;background:var(--mag);color:#fff;border:0;border-radius:10px;min-height:48px;cursor:pointer}
+.cta:disabled{opacity:.4;cursor:not-allowed}
+.ghost{font-weight:600;font-size:14px;font-family:inherit;background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;min-height:40px;cursor:pointer}
+@media(max-width:860px){.pf{grid-template-columns:minmax(0,1fr)}.sum{position:static}}
+@media(max-width:480px){.pa{grid-template-columns:minmax(0,1fr) 3.4em}.pa input[type=range]{grid-column:1/-1;order:3}.pa label{grid-column:1/-1;order:4}}
+</style>
+<section id="invest" class="band" data-v="invest" aria-label="포트폴리오 짜기" hidden>
+ <div class="wrap panel pf">
+  <h2>DC 한도 안에서 포트폴리오 짜기</h2>
+  <p class="sub intro">주식형 ETF·펀드와 금은 합쳐서 70%까지, 적격 TDF·채권혼합형·채권형·예금은 100%까지 담을 수 있어요. 기대수익률은 장기 평균 수준의 가정값이니 직접 고쳐 쓰세요.</p>
+  <div>
+    <div class="pre" id="pfPre" style="margin-bottom:8px"></div>
+    <div id="pfRows"></div>
+  </div>
+  <div class="sum">
+    <div><div class="lb" style="display:flex;justify-content:space-between;font-weight:600"><span>위험자산 비중</span><span class="num" id="pfRisk"></span></div>
+      <div class="meter"><i id="pfRiskBar"></i><u></u></div><p class="note" style="margin:4px 0 0">세로선이 70% 한도</p></div>
+    <div class="big2"><div><span>예상 연수익률</span><b id="pfR">–</b></div><div><span>연 변동성</span><b id="pfV">–</b></div></div>
+    <div class="msg" id="pfMsg"></div>
+    <button class="ghost" id="pfFill">남은 비중은 예금으로 채우기</button>
+    <button class="cta" id="pfGo">이 포트폴리오로 계산하기</button>
+  </div>
+ </div>
+</section>
+
+<style>
+.proj .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;margin-bottom:14px}
+.pr{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 6.5em;gap:6px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.pr .nm b{display:block;font-size:16px}
+.pr .nm span{font-size:13px;color:var(--mute)}
+.pr .kind{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;margin-top:3px}
+.pr .kind.ok{background:color-mix(in srgb,var(--good) 16%,var(--panel));color:var(--good)}
+.pr .kind.ref{background:var(--dbf);color:var(--mute)}
+.pr .track{position:relative;height:26px;background:var(--bg);border-radius:4px}
+.pr .track i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--db)}
+.pr.win .track i{background:var(--mag)}
+.pr .track u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);text-decoration:none}
+.pr .rate{font-size:13px;color:var(--mute);margin-top:4px}
+.pr .rate button{font-weight:600;font-size:13px;font-family:inherit;color:var(--mag);background:none;border:0;padding:0 0 0 6px;cursor:pointer;min-height:28px}
+.pr .val{text-align:right;font-weight:700;white-space:nowrap}
+.pr .val small{display:block;font-weight:500;font-size:13px;color:var(--mute)}
+@media(max-width:600px){.pr{grid-template-columns:minmax(0,1fr) auto}.pr .bx{grid-column:1/-1;order:3}}
+</style>
+<section class="band proj" style="padding-top:0" data-v="invest" aria-label="투자 대안별 예측" hidden>
+ <div class="wrap panel">
+  <div class="head">
+    <div><h2 id="pjH">과거 수익률을 이어가면, 퇴직 때 DC 잔고는</h2>
+    <p class="sub" style="margin:0" id="pjSub"></p></div>
+    <label class="tog"><input type="checkbox" id="cap" checked> DC 규정대로 주식은 70%만 (나머지 30%는 원리금보장)</label>
+  </div>
+  <div id="pj"></div>
+  <p class="note" style="margin-top:12px">규칙: 퇴직까지 N년이면 직전 N년 연평균 수익률을 씁니다. 그 기간의 자료가 없으면 N년보다 긴 것 중 가장 짧은 기간을, 상장한 지 N년이 안 됐으면 상장 후 연평균을 N년으로 늘려 적용합니다. 검은 세로선이 DB 퇴직금입니다. 올웨더·영구 포트폴리오와 S&P500 지수는 달러 기준 해외 수치라 비교용이며, 환율 변동은 반영하지 않았습니다. 짧은 기간 수치일수록 최근 급등락이 크게 섞여 있어 30년 뒤를 보장하지 않습니다.</p>
+ </div>
+</section>
+
+<style>
+.bk{background:var(--panel);border-top:1px solid var(--line)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px;margin-bottom:22px}
+.rules div{border-left:3px solid var(--band);padding:4px 0 4px 12px}
+:root[data-theme=dark] .rules div{border-color:#7f9ddb}
+.rules b{display:block}
+.rules span{font-size:14px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink);padding:8px}
+td{border-bottom:1px solid var(--line);padding:10px 8px;vertical-align:top}
+td.nm{font-weight:700;white-space:nowrap}
+td .tg{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--dbf);margin:2px 4px 0 0}
+tr.dim{opacity:.35}
+.cfil{padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);margin-bottom:18px}
+.cfil .chips{margin-bottom:4px}
+.feeTxt{font-weight:600;margin:12px 0 4px}
+td.fee,th:nth-child(4){text-align:right;white-space:nowrap}
+.seg.do{grid-template-columns:repeat(4,minmax(0,1fr));max-width:640px}
+td.n{text-align:right;white-space:nowrap;font-family:"Red Hat Display",sans-serif}
+tr.mine td{background:color-mix(in srgb,var(--good) 10%,transparent)}
+@media(max-width:600px){.seg.do{grid-template-columns:repeat(2,minmax(0,1fr))}td.fee{text-align:left}.dot td,.dot th{padding:8px 4px}}
+.dot td:first-child{white-space:nowrap}
+.vs{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px;margin-top:22px}
+.vs div{padding:14px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.vs b.num{font-size:28px;display:block;line-height:1.1}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:3px 0}.stack td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute)}.stack td.nm::before{display:none}}
+</style>
+<section id="brokers" class="band bk" data-v="brokers" aria-label="증권사 비교" hidden>
+ <div class="wrap">
+  <h2>DC 계좌, 증권사마다 무엇이 다른가</h2>
+  <p class="sub">투자 가능한 상품의 큰 틀은 법으로 같고, 차이는 상품 가짓수·채권/ELS 같은 추가 상품·자동투자 기능·운용 성과에서 납니다. 아래 표는 공시·보도 수치를 정리한 것이며 특정 금융회사를 추천하거나 가입을 권유하지 않습니다. 기준: <span data-asof="brokers.asOf"></span>.</p>
+  <div class="rules">
+    <div><b>회사가 계약한 곳 중에서 선택</b><span>DC 사업자는 회사가 퇴직연금 계약을 맺은 금융사 안에서만 고를 수 있어요. 먼저 인사팀에 목록을 확인하세요.</span></div>
+    <div><b>위험자산은 70%까지</b><span>주식형 ETF·펀드는 적립금의 70% 한도. 채권형·채권혼합형·적격 TDF는 100%까지.</span></div>
+    <div><b>못 사는 것</b><span>레버리지·인버스·대부분의 선물형 ETF, 해외 상장 ETF.</span></div>
+    <div><b>옮길 때 팔 필요 없음</b><span>실물이전으로 DC→DC 간에는 ETF·펀드를 그대로 다른 금융사로 옮길 수 있어요.</span></div>
+  </div>
+  <div class="cfil">
+    <div class="lb" style="font-weight:600">우리 회사가 계약한 증권사 <span class="note">눌러서 고르세요, 이 브라우저에 저장돼요</span></div>
+    <div class="chips" id="cchips"></div>
+    <label class="tog"><input type="checkbox" id="conly"> 계약사만 보기</label>
+  </div>
+  <div class="lb" style="font-weight:600">내가 중요하게 보는 것</div>
+  <div class="chips" id="chips"></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>증권사</th><th>상품·서비스에서 확인된 점</th><th>공시 수익률 지표</th><th>DC 총비용부담률</th></tr></thead><tbody id="bkT"></tbody></table></div>
+  <p class="feeTxt" id="feeTxt"></p>
+  <p class="note">총비용부담률은 <span data-asof="brokers.feeAsOf"></span> 값으로 운용관리·자산관리 수수료와 펀드 보수를 합친 것이에요. 회사 부담금에 붙는 수수료는 보통 회사가 내기 때문에, 내 계좌에서 실제로 빠지는 비용은 이보다 낮을 수 있어요. 기사·회사 자료에서 확인된 내용만 넣었고, 빈 항목은 "없음"이 아니라 "확인 전"입니다. 수익률은 그 회사 가입자들이 고른 상품의 평균이라 사업자 실력만 뜻하지 않으며, 분기마다 순위가 바뀝니다. 최신 수치는 금융감독원 통합연금포털 퇴직연금 비교공시에서 확인하세요.</p>
+  <div class="vs">
+    <div><span class="note">증권사 DC의 ETF</span><b class="num">700~1,000+개</b><span class="note">주식처럼 실시간 매매</span></div>
+    <div><span class="note">은행 DC의 ETF</span><b class="num">100~150개</b><span class="note">주문 후 다음 날 일괄 체결 방식이 일반적(전 업권 실시간 매매 허용은 고용노동부 검토 중)</span></div>
+    <div><span class="note">DC 수수료(운용+자산관리)</span><b class="num">연 0.3~0.5%</b><span class="note">회사 부담금분은 보통 회사가 냄. 소규모 DC는 평균 0.54% 수준</span></div>
+  </div>
+  <h2 style="margin-top:34px">디폴트옵션, 증권사별 상위 상품</h2>
+  <p class="sub">운용 지시를 안 하면 자동으로 굴려주는 상품이에요. 위험등급별 증권사 최근 1년 수익률 상위 5개이고, 과거 성과라 앞으로의 수익을 보장하지 않아요.</p>
+  <div class="seg do" id="doSeg"></div>
+  <div class="scroll" style="margin-top:12px"><table class="dot"><thead><tr><th>순위</th><th>증권사 · 상품</th><th style="text-align:right">1년</th><th style="text-align:right">3년 누적</th></tr></thead><tbody id="doT"></tbody></table></div>
+  <p class="note" id="doNote"></p>
+ </div>
+</section>
+
+<style>
+.legal{padding:22px max(4vw,16px) 28px;border-top:1px solid var(--line);font-size:13px;color:var(--mute);line-height:1.6}
+.legal .wrap{display:grid;gap:6px}
+.legal a{color:var(--ink);font-weight:600}
+.ov{position:fixed;inset:0;z-index:50;background:rgba(7,15,38,.6);display:grid;place-items:end center;padding:16px}
+.ov[hidden]{display:none}
+.ov .box{background:var(--panel);color:var(--ink);border-radius:16px;max-width:520px;width:100%;padding:22px 20px calc(20px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.ov h2{font-size:22px}
+.ov ul{padding-left:20px;margin:10px 0 16px}
+.ov li{margin-bottom:8px}
+.ov .cta{width:100%}
+@media(min-width:701px){.ov{place-items:center}}
+</style>
+<footer class="legal"><div class="wrap">
+  <div><b>안내</b> 이 앱은 퇴직연금 제도를 비교해 보는 정보 제공용 계산 도구예요. 투자 권유나 특정 금융회사·상품 추천이 아니며, 투자자문 서비스가 아닙니다.</div>
+  <div>계산 결과는 입력값과 가정에 따른 세전·명목 추정치이고 세금, 회사별 규약, 실제 운용 결과에 따라 달라져요. 공시 수익률은 과거 성과이며 미래 수익을 보장하지 않아요. 제도 전환 전에는 회사 인사팀과 퇴직연금 사업자에 꼭 확인하세요.</div>
+  <div>데이터 기준: <span data-asof="meta.disclosure"></span> · 업데이트 <span data-asof="meta.updated"></span> · 출처 금융감독원 통합연금포털, 고용노동부 공시, 언론 보도</div>
+  <div><a href="terms.html">이용약관·면책고지</a> · <a href="privacy.html">개인정보처리방침</a> · 입력값은 이 기기에만 저장되고 서버로 보내지 않아요.</div>
+</div></footer>
+<div class="ov" id="ov" hidden role="dialog" aria-modal="true" aria-labelledby="ovT"><div class="box">
+  <h2 id="ovT">시작하기 전에</h2>
+  <ul>
+    <li>이 앱은 <b>정보 제공용 계산 도구</b>예요. 투자 권유나 금융회사 추천이 아니에요.</li>
+    <li>결과는 <b>세전 추정치</b>이고, 넣은 가정에 따라 크게 달라져요.</li>
+    <li>증권사·상품 수치는 <b>과거 공시</b>를 옮긴 것이라 앞으로의 수익을 보장하지 않아요.</li>
+    <li>DB→DC 전환은 되돌릴 수 없으니 결정 전에 회사와 사업자에게 확인하세요.</li>
+  </ul>
+  <button class="cta" id="ovOk">확인했어요</button>
+</div></div>
+<script id="seed" type="application/json">/*SEED*/</script>
+<script>
+window.DBDC_DATA_URL=window.DBDC_DATA_URL||'/*DATA_URL*/';
+(async()=>{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D=null;try{D=JSON.parse($('seed').textContent)}catch(e){}
+const srcs=[window.DBDC_DATA_URL&&!window.DBDC_DATA_URL.startsWith('/*')?window.DBDC_DATA_URL:null,'data.json'].filter(Boolean);
+for(const u of srcs){try{const r=await fetch(u,{cache:'no-cache'});if(r.ok){const j=await r.json();if(j&&j.meta&&j.brokers){D=j;break}}}catch(e){}}
+if(!D){document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">데이터를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>');return}
+document.querySelectorAll('[data-asof]').forEach(el=>{const k=el.dataset.asof.split('.');let v=D;k.forEach(x=>v=v&&v[x]);el.textContent=v||''});
+const won=v=>{v=Math.round(v);return v>=10000?(v/10000).toFixed(v>=100000?1:2).replace(/\.?0+$/,'')+'억':v.toLocaleString('ko-KR')+'만'};
+const ids=['sal','cur','rem','mode','g','gm','bon','gend','r','fee','vol','pk','pky','pkc','cap'];
+try{const s=JSON.parse(localStorage.getItem('dbdc')||'{}');ids.forEach(i=>{if(s[i]!==undefined){if($(i).type==='checkbox')$(i).checked=s[i];else $(i).value=s[i]}})}catch(e){}
+const P=()=>{const o={};ids.forEach(i=>o[i]=$(i).type==='checkbox'?$(i).checked:i==='mode'?$(i).value:+$(i).value);o.ga=o.gm*(12+o.bon/100);return o};
+const geq=p=>(Math.pow(Math.max(p.gend,1)/p.sal,1/Math.max(1,p.rem-1))-1)*100;
+const raiseTxt=p=>p.mode==='amt'?`월급 매년 ${p.gm}만원 인상`:p.mode==='end'?`퇴직 시 연봉 ${won(p.gend)}원`:`임금상승률 ${p.g}%`;
+
+function salary(p,t){const n=Math.max(0,t-1);let s=p.mode==='amt'?p.sal+p.ga*n:p.mode==='end'?p.sal*Math.pow(Math.max(p.gend,1)/p.sal,n/Math.max(1,p.rem-1)):p.sal*Math.pow(1+p.g/100,n);if(p.pk&&t>p.rem-p.pky)s*=1-p.pkc/100;return s}
+function sim(p,r,k){ // switch to DC after k years (k=rem → stay DB)
+  const N=p.rem;const db=salary(p,N)/12*(p.cur+N);
+  if(k>=N)return{fin:db,db};
+  let bal=salary(p,k)/12*(p.cur+k);const path=[];
+  for(let t=0;t<=N;t++){if(t>k)bal=bal*(1+r/100-p.fee/100)+salary(p,t)/12;path.push(t<k?null:bal)}
+  return{fin:bal,db,path};
+}
+function breakeven(p){let lo=-10,hi=40;if(sim(p,hi,0).fin<sim(p,hi,0).db)return null;for(let i=0;i<60;i++){const m=(lo+hi)/2;const s=sim(p,m,0);if(s.fin<s.db)lo=m;else hi=m}return hi}
+
+let MC=null;
+function monte(p){
+  const N=p.rem,K=2000,r=p.r/100,sl=Math.sqrt(Math.log(1+Math.pow(p.vol/100/(1+r),2))),mu=Math.log(1+r),f=p.fee/100;
+  let seed=20261209;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+  const db=salary(p,N)/12*(p.cur+N),cols=[];for(let t=0;t<=N;t++)cols.push(new Float64Array(K));
+  const add=[];for(let t=0;t<=N;t++)add.push(salary(p,t)/12);
+  let win=0;
+  for(let k=0;k<K;k++){let b=salary(p,0)/12*p.cur;cols[0][k]=b;for(let t=1;t<=N;t++){const z=Math.sqrt(-2*Math.log(rnd()+1e-12))*Math.cos(2*Math.PI*rnd());b=b*(Math.exp(mu+sl*z)-f)+add[t];cols[t][k]=b}if(b>db)win++}
+  const q=(a,x)=>a[Math.min(K-1,Math.floor(x*K))];const pc=cols.map(c=>{c.sort();return[q(c,.1),q(c,.5),q(c,.9)]});
+  return{prob:win/K,pc,db};
+}
+function drawLine(p){
+  const s=$('lineS'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const N=p.rem,res=sim(p,p.r,0);const dbp=[];for(let t=0;t<=N;t++)dbp.push(salary(p,t)/12*(p.cur+t));
+  const band=MC&&MC.pc.length===N+1&&p.vol>0?MC.pc:null;
+  const mx=Math.max(...dbp,...res.path,...(band?band.map(b=>b[2]):[]))*1.08;const L=W<520?44:60,R=W<520?56:84,T=16,B=30;
+  const x=t=>L+(W-L-R)*t/N,y=v=>T+(H-T-B)*(1-v/mx);
+  const step=mx>50000?20000:mx>20000?10000:mx>8000?5000:2000;let g='';
+  for(let v=0;v<mx;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v?won(v):'0'}</text>`;
+  const ev=W<520?Math.ceil(N/4):Math.ceil(N/8);for(let t=0;t<=N;t+=ev)g+=`<text x="${x(t)}" y="${H-8}" text-anchor="middle">${t}년</text>`;
+  const area=`M${x(0)},${y(0)} `+dbp.map((v,t)=>`L${x(t)},${y(v)}`).join(' ')+` L${x(N)},${y(0)}Z`;
+  const dbl=dbp.map((v,t)=>`${t?'L':'M'}${x(t)},${y(v)}`).join(' ');
+  const dcl=res.path.map((v,t)=>`${t?'L':'M'}${x(t)},${y(v)}`).join(' ');
+  let cross='';for(let t=1;t<=N;t++){if((res.path[t-1]-dbp[t-1])*(res.path[t]-dbp[t])<0){cross=`<circle cx="${x(t)}" cy="${y(res.path[t])}" r="5" fill="var(--mag)"/><text x="${x(t)}" y="${y(res.path[t])-12}" text-anchor="middle" style="fill:var(--ink)">${t}년 차 역전</text>`;break}}
+  const bnd=band?`<path d="${band.map((b,t)=>`${t?'L':'M'}${x(t)},${y(b[2])}`).join(' ')} ${band.map((b,t)=>`L${x(N-t)},${y(band[N-t][0])}`).join(' ')}Z" fill="color-mix(in srgb,var(--mag) 16%,transparent)"/>`:'';
+  s.innerHTML=g+`<path d="${area}" fill="var(--dbf)"/>`+bnd+`<path d="${dbl}" fill="none" stroke="var(--db)" stroke-width="2"/><path d="${dcl}" fill="none" stroke="var(--dc)" stroke-width="3.5" stroke-linejoin="round"/>`+cross+
+   `<text x="${W-R+6}" y="${y(dbp[N])+4}" style="fill:var(--db);font-weight:700">DB ${won(dbp[N])}</text><text x="${W-R+6}" y="${y(res.path[N])+(Math.abs(y(res.path[N])-y(dbp[N]))<16?(res.path[N]>dbp[N]?-12:18):4)}" style="fill:var(--dc);font-weight:700">DC ${won(res.path[N])}</text>`;
+}
+
+function render(){
+  const p=P();try{localStorage.setItem('dbdc',JSON.stringify(p))}catch(e){}
+  const amt=p.mode==='amt',end=p.mode==='end';$('gBox').hidden=amt||end;$('gaBox').hidden=!amt;$('geBox').hidden=!end;
+  $('geEq').textContent=`지금 ${won(p.sal)}원에서 ${p.rem}년 뒤 ${won(p.gend)}원이면 매년 약 ${geq(p).toFixed(1)}%씩 오르는 셈이에요. 그 사이는 같은 비율로 오른다고 보고 계산해요.`;
+  $('advSum').textContent=`수수료 ${p.fee.toFixed(2)}% · 변동성 ${p.vol}%${p.pk?' · 임금피크':''}`;
+  $('volo').textContent=p.vol+'%';document.querySelectorAll('#vpre button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===p.vol));
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===p.mode));
+  document.querySelectorAll('#gapre button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===p.gm));
+  if(document.activeElement!==$('gmn'))$('gmn').value=p.gm;$('gm').max=Math.max(50,p.gm);
+  const endS=p.sal+p.ga*Math.max(0,p.rem-1),eq=(Math.pow(endS/p.sal,1/Math.max(1,p.rem-1))-1)*100;
+  $('gaEq').textContent=`연봉으로는 매년 ${Math.round(p.ga).toLocaleString('ko-KR')}만원씩 올라요${p.bon?` (월급 12개월 + 상여 ${p.bon}%)`:''}. 첫해 ${(p.ga/p.sal*100).toFixed(1)}% → 마지막 해 ${(p.ga/(endS-p.ga||1)*100).toFixed(1)}%로 인상률이 줄어요. 퇴직까지 평균하면 정률 약 ${eq.toFixed(1)}%와 같은 수준.`;
+  $('go').textContent=p.g+'%';$('ro').textContent=p.r+'%';$('feo').textContent=p.fee.toFixed(2)+'%';$('pkf').disabled=!p.pk;
+  document.querySelectorAll('#gpre button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===p.g));
+  document.querySelectorAll('#rpre button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===p.r));
+  const be=breakeven(p),res=sim(p,p.r,0);
+  $('beV').innerHTML=be===null?'40%+':be.toFixed(1)+'<small>%</small>';
+  $('beWhy').textContent=be===null?'현실적인 수익률로는 DB를 따라잡기 어렵습니다.':`${raiseTxt(p)}, 수수료 ${p.fee.toFixed(2)}% 기준. 수수료를 빼고 연 ${(be-p.fee).toFixed(1)}%를 순수하게 벌어야 비깁니다.`;
+  $('dbV').textContent=won(res.db)+'원';$('dcV').textContent=won(res.fin)+'원';
+  const d=res.fin-res.db,v=$('verd');v.className='verdict'+(d>0?' win':'');
+  v.textContent=`기대수익률 ${p.r}%면 ${d>0?'DC가':'DB가'} ${won(Math.abs(d))}원 (${Math.abs(d/res.db*100).toFixed(0)}%) 더 많아요.`;
+  MC=monte(p);const pr=Math.round(MC.prob*100);
+  $('pbV').textContent=pr+'%';$('mPb').textContent=pr+'%';$('mBe').textContent=be===null?'40%+':be.toFixed(1)+'%';$('pbBar').innerHTML=`<i style="width:${pr}%"></i>`;
+  $('pbTxt').textContent=p.vol===0?'변동성을 0으로 두면 확률은 0% 아니면 100%만 나와요. 투자 상품이면 변동성을 올려 보세요.':`연 ${p.r}% 평균에 해마다 ±${p.vol}% 정도 출렁이는 시나리오 2,000개 중 ${Math.round(MC.prob*2000).toLocaleString('ko-KR')}개에서 DC가 더 많았어요. 나쁜 10%면 ${won(MC.pc[p.rem][0])}원, 좋은 10%면 ${won(MC.pc[p.rem][2])}원 이상.`;
+  drawLine(p);
+  // switch timing
+  const rows=[];for(let k=0;k<=p.rem;k++)rows.push({k,v:sim(p,p.r,k).fin});
+  const best=rows.reduce((a,b)=>b.v>a.v?b:a),mx=best.v;
+  const stepK=p.rem>14?2:1;const show=rows.filter(o=>o.k%stepK===0||o.k===best.k||o.k===p.rem);
+  $('sw').innerHTML=show.map(o=>`<div class="bar${o===best?' best':''}"><span>${o.k===0?'지금':o.k===p.rem?'끝까지 DB':o.k+'년 뒤'}</span><div class="t"><i style="width:${(o.v/mx*100).toFixed(1)}%"></i></div><span class="val num">${won(o.v)}</span></div>`).join('');
+  $('swH').textContent=best.k===0?'지금 DC로 옮기는 게 가장 유리해요':best.k===p.rem?'끝까지 DB에 남는 게 가장 유리해요':`${best.k}년 뒤 DC로 옮기는 게 가장 유리해요`;
+  // heat
+  const gs=amt?[5,10,15,20,25,30,40,50]:[1,2,3,4,5,6,7,8],rs=[10,9,8,7,6,5,4,3,2];const gcur=end?geq(p):p.g;
+  const near=gs.reduce((a,b)=>Math.abs(b-(amt?p.gm:gcur))<Math.abs(a-(amt?p.gm:gcur))?b:a);
+  let h=`<div class="ax" style="font-size:12px">수익률↓<br>${amt?'월급 인상':'상승률'}→</div>`+gs.map(g=>`<div class="ax">${amt?g:g+'%'}</div>`).join('');
+  rs.forEach(r=>{h+=`<div class="ax">${r}%</div>`;gs.forEach(g=>{const q=amt?{...p,gm:g,ga:g*(12+p.bon/100)}:{...p,mode:'pct',g};const s=sim(q,r,0);const pc=(s.fin/s.db-1)*100;const a=Math.min(1,Math.abs(pc)/60);
+    const col=pc>0?`color-mix(in srgb,var(--mag) ${15+a*80}%,var(--panel))`:`color-mix(in srgb,var(--db) ${15+a*80}%,var(--panel))`;
+    const me=near===g&&Math.round(p.r)===r;h+=`<div class="c${me?' me':''}" style="background:${col};color:${a>.45?'#fff':'var(--ink)'}">${pc>0?'+':'−'}${Math.abs(pc).toFixed(0)}</div>`})});
+  $('heat').style.gridTemplateColumns=`3.6em repeat(${gs.length},minmax(0,1fr))`;$('heat').innerHTML=h;
+  drawProj(p,res.db);
+  if(typeof drawBK==='function'&&window.__bk)drawBK();
+}
+
+// 투자 대안: w = [기간(년), 연평균 %, 설명]
+const SAFE=D.safeRate.value;
+const AS=D.assets;
+function pick(a,N){const ws=a.w,mx=ws[ws.length-1];if(N>mx[0])return{y:mx[0],r:mx[1],s:mx[2],ext:true};const b=ws.find(w=>w[0]>=N-0.5);return{y:b[0],r:b[1],s:b[2],ext:false}}
+function drawProj(p,db){
+  const N=p.rem;$('pjH').textContent=`과거 수익률을 ${N}년 이어가면, 퇴직 때 DC 잔고는`;
+  $('pjSub').textContent=`지금 DC로 옮기고 ${raiseTxt(p)}, 수수료 ${p.fee.toFixed(2)}% 기준. DB를 유지하면 ${won(db)}원.`;
+  const rows=AS.map(a=>{const k=pick(a,N);const eff=p.cap&&a.ok&&a.risk?k.r*0.7+SAFE*0.3:k.r;return{a,k,eff,v:sim(p,eff,0).fin}});
+  const mx=Math.max(db,...rows.map(o=>o.v))*1.02;
+  $('pj').innerHTML=rows.map((o,i)=>{const yrs=Math.round(o.k.y);const how=o.a.n.indexOf('원리금')>=0?'지금 금리 수준 유지 가정':o.k.ext?(o.a.w.length===1?`상장 후 ${yrs}년 연평균을 ${N}년으로 확대`:`가장 긴 ${yrs}년 자료를 ${N}년으로 확대`):Math.abs(o.k.y-N)<1?`직전 ${yrs}년 연평균`:`직전 ${N}년 자료가 없어 ${yrs}년 연평균 사용`;
+    return `<div class="pr${o.v>db?' win':''}"><div class="nm"><b>${esc(o.a.n)}</b><span>${esc(o.a.d)}</span><br><span class="kind ${o.a.ok?'ok':'ref'}">${o.a.ok?'DC 계좌에서 매수 가능':'비교용'}</span></div>
+    <div class="bx"><div class="track"><i style="width:${(o.v/mx*100).toFixed(1)}%"></i><u style="left:${(db/mx*100).toFixed(1)}%"></u></div>
+    <div class="rate">연 ${o.k.r}% · ${how} (${esc(o.k.s)})${o.eff!==o.k.r?` → 70/30 적용 ${o.eff.toFixed(1)}%`:''}<button data-i="${i}">이 수익률로 계산</button></div></div>
+    <div class="val num">${won(o.v)}<small>${o.v>db?'DB보다 +':'DB보다 −'}${won(Math.abs(o.v-db))}</small></div></div>`}).join('');
+  $('pj').onclick=e=>{const b=e.target.closest('button');if(!b)return;const o=rows[+b.dataset.i];$('r').value=Math.min(20,Math.round(o.eff*2)/2);render();location.hash='calc';scrollTo(0,0)};
+}
+$('mGo').addEventListener('click',()=>$('res').scrollIntoView({behavior:'smooth'}));
+$('vpre').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('vol').value=b.dataset.v;render()}});
+$('modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('mode').value=b.dataset.m;render()}});
+$('gapre').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('gm').value=b.dataset.v;render()}});
+$('gmn').addEventListener('input',()=>{const v=Math.max(0,+$('gmn').value||0);$('gm').max=Math.max(50,v);$('gm').value=v;render()});
+ids.forEach(i=>$(i).addEventListener('input',render));
+$('gpre').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('g').value=b.dataset.v;render()}});
+$('rpre').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('r').value=b.dataset.v;render()}});
+const ro=new ResizeObserver(()=>drawLine(P()));ro.observe($('lineS'));
+
+// portfolio builder
+const PF=D.portfolio.assets.map(a=>({...a}));
+const CR=D.portfolio.corr;
+const PRE=D.portfolio.presets;
+let W={us:50,kr:20,dep:30};try{const o=JSON.parse(localStorage.getItem('dbdc_pf')||'null');if(o){if(o.w)W=o.w;if(o.r)PF.forEach(a=>{if(o.r[a.id]!==undefined)a.r=o.r[a.id]})}}catch(e){}
+$('pfPre').innerHTML=Object.keys(PRE).map(k=>`<button data-k="${esc(k)}">${esc(k)}</button>`).join('');
+$('pfRows').innerHTML=PF.map(a=>`<div class="pa"><div><b>${esc(a.n)}</b><span class="cls ${a.risk?'rk':'sf'}">${a.risk?'위험 70%까지':'안전 100%까지'}</span> <span class="note">${esc(a.d)}</span></div>
+ <input type="range" min="0" max="100" step="5" id="w_${a.id}" aria-label="${a.n} 비중"><span class="w" id="wo_${a.id}"></span>
+ <label>기대 <input type="number" step="0.5" id="r_${a.id}" aria-label="${a.n} 기대수익률">%</label></div>`).join('');
+function pfCalc(){
+  const w=PF.map(a=>(W[a.id]||0)/100),tot=Math.round(w.reduce((x,y)=>x+y,0)*100),risk=Math.round(PF.reduce((x,a,i)=>x+(a.risk?w[i]:0),0)*100);
+  const er=PF.reduce((x,a,i)=>x+w[i]*a.r,0);let vv=0;PF.forEach((a,i)=>PF.forEach((b,j)=>{vv+=w[i]*w[j]*a.v*b.v*CR[i][j]}));
+  return{tot,risk,er:tot?er*100/tot:0,vol:Math.sqrt(Math.max(vv,0))*(tot?100/tot:0)};
+}
+function pfDraw(){
+  PF.forEach(a=>{$('w_'+a.id).value=W[a.id]||0;$('wo_'+a.id).textContent=(W[a.id]||0)+'%';if(document.activeElement!==$('r_'+a.id))$('r_'+a.id).value=a.r});
+  const c=pfCalc();$('pfRisk').textContent=c.risk+'%';const rb=$('pfRiskBar');rb.style.width=Math.min(100,c.risk)+'%';rb.className=c.risk>70?'':'sf';
+  $('pfR').textContent=c.er.toFixed(1)+'%';$('pfV').textContent=c.vol.toFixed(1)+'%';
+  const bad=c.tot!==100||c.risk>70,m=$('pfMsg');m.className='msg'+(bad?' bad':'');
+  m.textContent=c.tot!==100?`합계가 ${c.tot}%예요. 100%로 맞춰 주세요.`:c.risk>70?`위험자산이 ${c.risk}%라 DC 한도(70%)를 넘어요. 30% 이상은 TDF·채권·예금으로 채워야 해요.`:`DC 계좌에서 그대로 담을 수 있는 구성이에요.`;
+  $('pfGo').disabled=bad;$('pfFill').hidden=c.tot>=100;
+  document.querySelectorAll('#pfPre button').forEach(b=>{const o=PRE[b.dataset.k];b.setAttribute('aria-pressed',PF.every(a=>(o[a.id]||0)===(W[a.id]||0)))});
+  try{localStorage.setItem('dbdc_pf',JSON.stringify({w:W,r:Object.fromEntries(PF.map(a=>[a.id,a.r]))}))}catch(e){}
+}
+$('pfRows').addEventListener('input',e=>{const t=e.target;if(t.id.startsWith('w_'))W[t.id.slice(2)]=+t.value;if(t.id.startsWith('r_')){const a=PF.find(x=>x.id===t.id.slice(2));a.r=+t.value||0}pfDraw()});
+$('pfPre').addEventListener('click',e=>{const b=e.target.closest('button');if(b){W={...PRE[b.dataset.k]};pfDraw()}});
+$('pfFill').addEventListener('click',()=>{const c=pfCalc();W.dep=(W.dep||0)+100-c.tot;pfDraw()});
+$('pfGo').addEventListener('click',()=>{const c=pfCalc();$('r').value=Math.min(20,Math.round(c.er*2)/2);$('vol').value=Math.min(25,Math.round(c.vol));render();location.hash='calc';scrollTo(0,0)});
+pfDraw();
+
+// brokers
+const BK=D.brokers.list;
+const TAGS=['상품 다양성','채권·ELS','자동투자','장기수익률','단기수익률','저비용'];let sel=new Set();
+$('chips').innerHTML=TAGS.map(t=>`<button class="chip" aria-pressed="false" data-t="${t}">${t}</button>`).join('');
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.t;sel.has(t)?sel.delete(t):sel.add(t);b.setAttribute('aria-pressed',sel.has(t));drawBK()});
+const DO=D.defaultOptions.grades;
+let doK='적극투자형';
+const ALL=[...new Set([...BK.map(b=>b.n),...Object.values(DO).flatMap(g=>g.rows.map(r=>r[0]))])];
+let CS=new Set();try{CS=new Set(JSON.parse(localStorage.getItem('dbdc_cs')||'[]'))}catch(e){}
+try{$('conly').checked=localStorage.getItem('dbdc_conly')==='1'}catch(e){}
+$('cchips').innerHTML=ALL.map(n=>`<button class="chip" data-n="${esc(n)}">${esc(n)}</button>`).join('');
+$('doSeg').innerHTML=Object.keys(DO).map(k=>`<button data-k="${esc(k)}">${esc(k)}<br><span class="note">${esc(DO[k].sub)}</span></button>`).join('');
+const only=()=>$('conly').checked&&CS.size>0;
+function drawBK(){
+  document.querySelectorAll('#cchips button').forEach(b=>b.setAttribute('aria-pressed',CS.has(b.dataset.n)));
+  $('conly').disabled=CS.size===0;
+  const sc=b=>[...sel].filter(t=>b.tags.includes(t)).length;
+  const list=[...BK].filter(b=>!only()||CS.has(b.n)).sort((a,b)=>sc(b)-sc(a)||(CS.has(b.n)-CS.has(a.n)));
+  $('bkT').innerHTML=list.length?list.map(b=>`<tr class="${sel.size&&!sc(b)?'dim':''}${CS.has(b.n)?' mine':''}"><td class="nm">${esc(b.n)}${CS.has(b.n)?' <span class="note">계약사</span>':''}<br>${b.tags.map(t=>`<span class="tg">${esc(t)}</span>`).join('')}</td><td data-l="상품·서비스">${esc(b.p)||'<span class="note">확인 전</span>'}</td><td data-l="공시 수익률">${b.r?esc(b.r)+` <span class="note">(${esc(b.s)})</span>`:'<span class="note">확인 전</span>'}</td><td class="fee num" data-l="DC 총비용부담률">${b.fee?b.fee.toFixed(2)+'%':'<span class="note">확인 전</span>'}</td></tr>`).join(''):`<tr><td colspan="4" class="note">고른 계약사 중 이 표에 정리된 곳이 없어요. 통합연금포털에서 직접 확인해 주세요.</td></tr>`;
+  const fs=list.filter(b=>b.fee).map(b=>b.fee);
+  if(fs.length>1&&Math.max(...fs)>Math.min(...fs)){const p=P(),lo=Math.min(...fs),hi=Math.max(...fs);
+    const a1=sim({...p,fee:lo},p.r,0).fin,a2=sim({...p,fee:hi},p.r,0).fin;
+    $('feeTxt').textContent=`${only()?'계약사 중 ':''}비용 ${lo.toFixed(2)}%와 ${hi.toFixed(2)}% 차이는, 지금 계산기 조건(연 ${p.r}%, ${p.rem}년)이면 퇴직 때 약 ${won(a1-a2)}원이에요.`}else $('feeTxt').textContent='';
+  const g=DO[doK];document.querySelectorAll('#doSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===doK));
+  const rows=g.rows.map((r,i)=>({r,i})).filter(o=>!only()||CS.has(o.r[0]));
+  $('doT').innerHTML=rows.length?rows.map(({r,i})=>`<tr class="${CS.has(r[0])?'mine':''}"><td>${i+1}위</td><td><b>${esc(r[0])}</b><br><span class="note">${esc(r[1]).replace('디폴트옵션','')}</span></td><td class="n">${r[2].toFixed(2)}%</td><td class="n">${r[3]?r[3].toFixed(2)+'%':'<span class="note">–</span>'}</td></tr>`).join(''):`<tr><td colspan="4" class="note">계약사 상품이 이 등급 상위 5위 안에 없어요. 계약사 앱이나 통합연금포털에서 디폴트옵션 수익률을 확인해 보세요.</td></tr>`;
+  $('doNote').textContent=g.note+' 출처: '+D.defaultOptions.asOf+'. 3년 누적은 확인된 것만 넣었어요.';
+}
+$('cchips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const n=b.dataset.n;CS.has(n)?CS.delete(n):CS.add(n);try{localStorage.setItem('dbdc_cs',JSON.stringify([...CS]))}catch(e){}drawBK()});
+$('conly').addEventListener('change',()=>{try{localStorage.setItem('dbdc_conly',$('conly').checked?'1':'0')}catch(e){}drawBK()});
+$('doSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){doK=b.dataset.k;drawBK()}});
+drawBK();window.__bk=1;
+const VIEWS=['calc','analysis','invest','brokers'];
+function route(){const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:'calc';
+  document.querySelectorAll('[data-v]').forEach(el=>el.hidden=el.dataset.v!==v);
+  document.querySelectorAll('.tabs a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.t===v));
+  if(v==='calc')drawLine(P());}
+window.addEventListener('hashchange',()=>{route();scrollTo(0,0)});route();
+render();
+try{if(localStorage.getItem('dbdc_ack')!=='1')$('ov').hidden=false}catch(e){$('ov').hidden=false}
+$('ovOk').addEventListener('click',()=>{$('ov').hidden=true;try{localStorage.setItem('dbdc_ack','1')}catch(e){}});
+try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.Capacitor&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+})();
+</script>
+</body>
+</html>
